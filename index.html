@@ -33,6 +33,103 @@
       -webkit-tap-highlight-color: transparent;
     }
 
+    /* ПОИСКОВАЯ СТРОКА */
+    .search-wrapper {
+      position: relative;
+      margin-bottom: 14px;
+    }
+
+    .search-input-box {
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+
+    .search-icon {
+      position: absolute;
+      left: 12px;
+      color: var(--muted);
+      font-size: 0.9rem;
+      pointer-events: none;
+    }
+
+    .search-input {
+      width: 100%;
+      background: var(--card);
+      color: var(--text);
+      border: 1px solid var(--card-border);
+      border-radius: 12px;
+      padding: 10px 36px 10px 34px;
+      font-size: 0.92rem;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+
+    .search-input::placeholder {
+      color: var(--muted);
+    }
+
+    .search-input:focus {
+      border-color: var(--accent);
+    }
+
+    .search-clear {
+      position: absolute;
+      right: 10px;
+      background: none;
+      border: none;
+      color: var(--muted);
+      font-size: 1.1rem;
+      cursor: pointer;
+      padding: 4px;
+      display: none;
+    }
+
+    .search-dropdown {
+      position: absolute;
+      top: calc(100% + 6px);
+      left: 0;
+      right: 0;
+      background: #1a2236;
+      border: 1px solid var(--card-border);
+      border-radius: 12px;
+      max-height: 260px;
+      overflow-y: auto;
+      z-index: 100;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.6);
+      display: none;
+    }
+
+    .search-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 10px 14px;
+      border-bottom: 1px solid rgba(35, 47, 70, 0.6);
+      cursor: pointer;
+      font-size: 0.88rem;
+    }
+
+    .search-item:last-child {
+      border-bottom: none;
+    }
+
+    .search-item:hover, .search-item:active {
+      background: rgba(56, 189, 248, 0.12);
+    }
+
+    .search-item-name {
+      font-weight: 600;
+      color: var(--text);
+    }
+
+    .search-item-meta {
+      font-size: 0.76rem;
+      color: var(--muted);
+      white-space: nowrap;
+      margin-left: 8px;
+    }
+
     .header {
       display: flex;
       justify-content: space-between;
@@ -60,6 +157,7 @@
       font-size: 0.82rem;
       font-weight: 600;
       cursor: pointer;
+      white-space: nowrap;
     }
 
     .btn:active { transform: scale(0.96); }
@@ -275,9 +373,25 @@
 </head>
 <body>
 
+  <!-- ПОИСК УЧАСТНИКА -->
+  <div class="search-wrapper" id="searchWrapper">
+    <div class="search-input-box">
+      <span class="search-icon">🔍</span>
+      <input
+        type="text"
+        id="searchInput"
+        class="search-input"
+        placeholder="Найти участника по фамилии или имени..."
+        autocomplete="off"
+      />
+      <button class="search-clear" id="searchClear" title="Очистить">✕</button>
+    </div>
+    <div class="search-dropdown" id="searchDropdown"></div>
+  </div>
+
   <div class="header">
     <div>
-      <div class="user-title">Конников Вячеслав</div>
+      <div class="user-title" id="userTitle">Конников Вячеслав</div>
       <div class="sub-status" id="statusText">Загрузка таблицы...</div>
     </div>
     <button class="btn" onclick="loadStandings()">↻ Обновить</button>
@@ -309,55 +423,66 @@
   <div class="debug-box" id="debugBox"></div>
 
   <script>
-    const TARGET_NAME = "Конников Вячеслав";
+    const DEFAULT_TARGET_NAME = "Конников Вячеслав";
     const STANDINGS_JSON_URL = "https://algocode.ru/standings_data/b_fall_2026";
     const BASE_CONTEST_ID = 83001;
-    const STORAGE_KEY = "algocode_b_fall_2026_json_v1";
+    const STORAGE_KEY_DATA = "algocode_b_fall_2026_raw_v2";
+    const STORAGE_KEY_USER = "algocode_b_fall_2026_selected_user";
     const REQUEST_TIMEOUT_MS = 15000;
-  
+
     const APPS_SCRIPT_URL =
       "https://script.google.com/macros/s/AKfycbzCirmTGsQQBQXv69gzcHG9nfoubVgkgnpPCzAYIWGJi84IlYO77Sih-9GntgsgbtcU/exec";
-  
+
+    let selectedTargetName =
+      localStorage.getItem(STORAGE_KEY_USER) || DEFAULT_TARGET_NAME;
+    let parsedStandingsState = null;
+
     const statusEl = document.getElementById("statusText");
     const debugBox = document.getElementById("debugBox");
-  
+    const searchInput = document.getElementById("searchInput");
+    const searchClear = document.getElementById("searchClear");
+    const searchDropdown = document.getElementById("searchDropdown");
+    const userTitleEl = document.getElementById("userTitle");
+
+    userTitleEl.textContent = selectedTargetName;
+
     function setStatus(text) {
       statusEl.textContent = text;
     }
-  
+
     function showDebug(title, details) {
       debugBox.style.display = "block";
       debugBox.innerHTML = `<b>${title}</b><br>${details}`;
     }
-  
+
     function hideDebug() {
       debugBox.style.display = "none";
       debugBox.innerHTML = "";
     }
-  
+
     async function fetchJson() {
       const proxyUrl =
         APPS_SCRIPT_URL +
         "?url=" +
         encodeURIComponent(STANDINGS_JSON_URL);
-  
+
       setStatus("Загружаю данные через Apps Script...");
-  
+
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
-  
+
       try {
         const response = await fetch(proxyUrl, {
           signal: controller.signal,
           cache: "no-store"
         });
-  
+
         if (!response.ok) {
           throw new Error(`HTTP ${response.status}`);
         }
-  
+
         const text = await response.text();
-  
+
         try {
           return JSON.parse(text);
         } catch (error) {
@@ -370,121 +495,123 @@
         clearTimeout(timer);
       }
     }
-  
-    function parseStandingsJson(data) {
+
+    // Парсим общую таблицу и статистику всех участников один раз
+    function processAllStandings(data) {
       if (!data || !Array.isArray(data.users) || !Array.isArray(data.contests)) {
         throw new Error("В JSON нет массивов users или contests");
       }
-  
-      const users = data.users;
+
+      const users = data.users.map((u) => ({ ...u }));
       const contests = data.contests;
-  
+
       if (!users.length || !contests.length) {
         throw new Error("JSON пустой: нет пользователей или контестов");
       }
-  
-      // Считаем балл, штраф и статистику по каждой задаче.
+
       const problemStats = contests.map((contest) => {
         return contest.problems.map(() => ({
           solvedCount: 0
         }));
       });
-  
+
       users.forEach((user) => {
         let totalScore = 0;
         let totalPenalty = 0;
-  
+
         contests.forEach((contest, contestIndex) => {
           const results = contest.users[user.id] || [];
-  
+
           contest.problems.forEach((problem, problemIndex) => {
             const result = results[problemIndex];
-  
-            if (!result) {
-              return;
-            }
-  
+            if (!result) return;
+
             const score = Number(result.score) || 0;
             const penalty = Number(result.penalty) || 0;
-  
+
             totalScore += score;
-  
+
             if (score !== 0) {
               totalPenalty += penalty;
             }
-  
+
             if (score > 0) {
               problemStats[contestIndex][problemIndex].solvedCount++;
             }
           });
         });
-  
+
         user.totalScore = totalScore;
         user.totalPenalty = totalPenalty;
       });
-  
-      // Общий рейтинг: больше баллов — выше; при равенстве меньше штраф — выше.
+
       const sortedUsers = [...users].sort((a, b) => {
         if (b.totalScore !== a.totalScore) {
           return b.totalScore - a.totalScore;
         }
-  
         if (a.totalPenalty !== b.totalPenalty) {
           return a.totalPenalty - b.totalPenalty;
         }
-  
         return String(a.name).localeCompare(String(b.name));
       });
-  
+
       sortedUsers.forEach((user, index) => {
         user.overallRank = index + 1;
       });
-  
-      // Рейтинг внутри каждой группы.
+
       const groups = {};
-  
       sortedUsers.forEach((user) => {
         const group = user.group_short || "?";
-  
-        if (!groups[group]) {
-          groups[group] = [];
-        }
-  
+        if (!groups[group]) groups[group] = [];
         groups[group].push(user);
       });
-  
+
       Object.values(groups).forEach((groupUsers) => {
         groupUsers.forEach((user, index) => {
           user.groupRank = index + 1;
-        });
-  
-        groupUsers.forEach((user) => {
           user.groupTotal = groupUsers.length;
         });
       });
-  
-      // Ищем тебя.
-      const me = users.find((user) =>
-        String(user.name || "")
-          .toLowerCase()
-          .includes(TARGET_NAME.toLowerCase())
+
+      return {
+        sortedUsers,
+        contests,
+        problemStats
+      };
+    }
+
+    // Собираем данные для конкретного выбранного участника
+    function buildUserView(state, targetName) {
+      const { sortedUsers, contests, problemStats } = state;
+
+      let me = sortedUsers.find(
+        (user) =>
+          String(user.name || "").trim().toLowerCase() ===
+          targetName.trim().toLowerCase()
       );
-  
+
       if (!me) {
-        throw new Error(`Участник «${TARGET_NAME}» не найден в JSON`);
+        me = sortedUsers.find((user) =>
+          String(user.name || "")
+            .toLowerCase()
+            .includes(targetName.trim().toLowerCase())
+        );
       }
-  
-      // Собираем контесты для интерфейса.
+
+      if (!me) {
+        me = sortedUsers[0];
+      }
+
       const parsedContests = contests.map((contest, contestIndex) => {
         const myResults = contest.users[me.id] || [];
         const contestId =
           BASE_CONTEST_ID + (contests.length - 1 - contestIndex);
-  
+
         const problems = contest.problems.map((problem, problemIndex) => {
           const result = myResults[problemIndex] || {};
           const score = Number(result.score) || 0;
           const penalty = Number(result.penalty) || 0;
-  
+
           return {
             label: problem.short || String.fromCharCode(65 + problemIndex),
             title: problem.long || "",
@@ -504,16 +631,17 @@
             totalSolves: problemStats[contestIndex][problemIndex].solvedCount
           };
         });
-  
+
         return {
           title: contest.title || `Контест ${contestIndex + 1}`,
           contestId,
           problems
         };
       });
-  
+
       return {
         myStats: {
+          name: me.name,
           rank: me.overallRank,
           group: me.group_short || "?",
           groupRank: me.groupRank,
@@ -521,65 +649,65 @@
           solved: me.totalScore,
           penalty: me.totalPenalty
         },
-        totalParticipants: users.length,
-        contests: parsedContests,
-        updatedAt: Date.now()
+        totalParticipants: sortedUsers.length,
+        contests: parsedContests
       };
     }
-  
-    function renderDashboard(data) {
-      if (data.myStats) {
-        document.getElementById("rankVal").textContent = data.myStats.rank;
+
+    function renderDashboard(viewData) {
+      if (viewData.myStats) {
+        userTitleEl.textContent = viewData.myStats.name;
+        document.getElementById("rankVal").textContent = viewData.myStats.rank;
         document.getElementById("totalUsersMeta").textContent =
-          `Из ${data.totalParticipants} чел.`;
-  
+          `Из ${viewData.totalParticipants} чел.`;
+
         document.getElementById("groupRankVal").textContent =
-          data.myStats.groupRank || "—";
-  
+          viewData.myStats.groupRank || "—";
+
         document.getElementById("groupLabel").textContent =
-          `Место в гр. ${data.myStats.group}`;
-  
+          `Место в гр. ${viewData.myStats.group}`;
+
         document.getElementById("groupUsersMeta").textContent =
-          data.myStats.groupTotal
-            ? `Из ${data.myStats.groupTotal} чел.`
+          viewData.myStats.groupTotal
+            ? `Из ${viewData.myStats.groupTotal} чел.`
             : "Из — чел.";
-  
-        document.getElementById("solvedVal").textContent = data.myStats.solved;
+
+        document.getElementById("solvedVal").textContent = viewData.myStats.solved;
         document.getElementById("penaltyMeta").textContent =
-          `Штраф: ${data.myStats.penalty}`;
+          `Штраф: ${viewData.myStats.penalty}`;
       }
-  
-      const contests = data.contests || [];
+
+      const contests = viewData.contests || [];
       document.getElementById("contestsHeader").textContent =
         `Контесты (${contests.length})`;
-  
+
       const container = document.getElementById("contestList");
       container.innerHTML = "";
-  
+
       contests.forEach((contest) => {
         const totalProblems = contest.problems.length;
         const solvedProblems = contest.problems.filter(
           (problem) => problem.solvedByMe
         ).length;
-  
+
         const percent = totalProblems
           ? Math.round((solvedProblems / totalProblems) * 100)
           : 0;
-  
+
         const unsolved = contest.problems
           .filter((problem) => !problem.solvedByMe)
           .sort((a, b) => b.totalSolves - a.totalSolves);
-  
+
         const firstNext = unsolved[0] || null;
         const secondNext = unsolved[1] || null;
-  
+
         const formatProblem = (problem) =>
           problem.title
             ? `Задача ${problem.label} «${problem.title}»`
             : `Задача ${problem.label}`;
-  
+
         let recommendation = "";
-  
+
         if (!firstNext) {
           recommendation = `
             <div class="next-box">
@@ -602,30 +730,30 @@
             </div>
           `;
         }
-  
+
         const pills = contest.problems
           .map((problem) => {
             const isTarget =
               firstNext &&
               problem.label === firstNext.label &&
               !problem.solvedByMe;
-  
+
             let className = "pill";
-  
+
             if (problem.solvedByMe) {
               className += " ac";
             } else if (problem.attemptedByMe) {
               className += " wa";
             }
-  
+
             if (isTarget) {
               className += " next-target";
             }
-  
+
             const tooltip = problem.title
               ? `${problem.label}: ${problem.title}`
               : problem.label;
-  
+
             return `
               <span class="${className}" title="${tooltip}">
                 ${problem.label} (${problem.totalSolves})
@@ -633,10 +761,10 @@
             `;
           })
           .join("");
-  
+
         const ejudgeUrl =
           `https://ejudge.old.algocode.ru/cgi-bin/new-client?contest_id=${contest.contestId}`;
-  
+
         const card = document.createElement("div");
         card.className = "contest-card";
         card.innerHTML = `
@@ -645,49 +773,137 @@
               <div class="contest-name">${contest.title}</div>
               <div class="contest-id-tag">Contest ID: ${contest.contestId}</div>
             </div>
-  
+
             <div class="contest-badge ${
               totalProblems && solvedProblems === totalProblems ? "done" : ""
             }">
               ${solvedProblems} из ${totalProblems}
             </div>
           </div>
-  
+
           <div class="progress-track">
             <div class="progress-fill" style="width: ${percent}%"></div>
           </div>
-  
+
           ${recommendation}
-  
+
           <div class="prob-pills">${pills}</div>
-  
+
           <a class="contest-link" href="${ejudgeUrl}" target="_blank" rel="noopener">
             Открыть контест #${contest.contestId} в ejudge →
           </a>
         `;
-  
+
         container.appendChild(card);
       });
     }
-  
+
+    function selectParticipant(name) {
+      selectedTargetName = name;
+      localStorage.setItem(STORAGE_KEY_USER, name);
+      searchInput.value = "";
+      searchClear.style.display = "none";
+      searchDropdown.style.display = "none";
+
+      if (parsedStandingsState) {
+        const viewData = buildUserView(parsedStandingsState, selectedTargetName);
+        renderDashboard(viewData);
+      }
+    }
+
+    function renderSearchDropdown(query) {
+      if (!parsedStandingsState) return;
+      const q = query.trim().toLowerCase();
+
+      if (!q) {
+        searchDropdown.style.display = "none";
+        return;
+      }
+
+      const matches = parsedStandingsState.sortedUsers
+        .filter((u) => String(u.name || "").toLowerCase().includes(q))
+        .slice(0, 25);
+
+      if (!matches.length) {
+        searchDropdown.innerHTML = `
+          <div class="search-item">
+            <span class="search-item-meta">Ничего не найдено</span>
+          </div>
+        `;
+        searchDropdown.style.display = "block";
+        return;
+      }
+
+      searchDropdown.innerHTML = matches
+        .map(
+          (u) => `
+          <div class="search-item" data-name="${String(u.name).replace(/"/g, "&quot;")}">
+            <span class="search-item-name">${u.name}</span>
+            <span class="search-item-meta">#${u.overallRank} • гр. ${u.group_short || "?"} • ${u.totalScore} зад.</span>
+          </div>
+        `
+        )
+        .join("");
+
+      searchDropdown.style.display = "block";
+    }
+
+    searchInput.addEventListener("input", (e) => {
+      const val = e.target.value;
+      searchClear.style.display = val ? "block" : "none";
+      renderSearchDropdown(val);
+    });
+
+    searchInput.addEventListener("focus", () => {
+      if (searchInput.value.trim()) {
+        renderSearchDropdown(searchInput.value);
+      }
+    });
+
+    searchClear.addEventListener("click", () => {
+      searchInput.value = "";
+      searchClear.style.display = "none";
+      searchDropdown.style.display = "none";
+      searchInput.focus();
+    });
+
+    searchDropdown.addEventListener("click", (e) => {
+      const item = e.target.closest(".search-item[data-name]");
+      if (item) {
+        selectParticipant(item.getAttribute("data-name"));
+      }
+    });
+
+    document.addEventListener("click", (e) => {
+      if (!document.getElementById("searchWrapper").contains(e.target)) {
+        searchDropdown.style.display = "none";
+      }
+    });
+
     async function loadStandings() {
       hideDebug();
       setStatus("Обновление статистики...");
-  
+
       try {
         const json = await fetchJson();
-  
+
         setStatus("Разбираю JSON...");
-        const data = parseStandingsJson(json);
-  
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
-        renderDashboard(data);
-  
+        parsedStandingsState = processAllStandings(json);
+
+        try {
+          localStorage.setItem(STORAGE_KEY_DATA, JSON.stringify(json));
+        } catch (storageErr) {
+          console.warn("Не удалось сохранить сырой JSON в кэш:", storageErr);
+        }
+
+        const viewData = buildUserView(parsedStandingsState, selectedTargetName);
+        renderDashboard(viewData);
+
         const time = new Date().toLocaleTimeString("ru-RU", {
           hour: "2-digit",
           minute: "2-digit"
         });
-  
+
         setStatus(`Актуально на ${time}`);
       } catch (error) {
         console.error("Ошибка:", error);
@@ -695,17 +911,19 @@
         showDebug("Ошибка", error.message);
       }
     }
-  
-    const cachedRaw = localStorage.getItem(STORAGE_KEY);
-  
+
+    const cachedRaw = localStorage.getItem(STORAGE_KEY_DATA);
     if (cachedRaw) {
       try {
-        renderDashboard(JSON.parse(cachedRaw));
+        const cachedJson = JSON.parse(cachedRaw);
+        parsedStandingsState = processAllStandings(cachedJson);
+        const viewData = buildUserView(parsedStandingsState, selectedTargetName);
+        renderDashboard(viewData);
       } catch (error) {
         console.warn("Не удалось показать кэш:", error);
       }
     }
-  
+
     loadStandings();
   </script>
 </body>
