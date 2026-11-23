@@ -226,6 +226,17 @@
       padding: 15px;
     }
 
+    .empty-prompt {
+      background: var(--card);
+      border: 1px dashed var(--card-border);
+      border-radius: 16px;
+      padding: 24px 16px;
+      text-align: center;
+      color: var(--muted);
+      font-size: 0.9rem;
+      line-height: 1.4;
+    }
+
     .contest-top {
       display: flex;
       justify-content: space-between;
@@ -391,7 +402,7 @@
 
   <div class="header">
     <div>
-      <div class="user-title" id="userTitle">Конников Вячеслав</div>
+      <div class="user-title" id="userTitle">Участник не выбран</div>
       <div class="sub-status" id="statusText">Загрузка таблицы...</div>
     </div>
     <button class="btn" onclick="loadStandings()">↻ Обновить</button>
@@ -418,12 +429,13 @@
   </div>
 
   <div class="section-title" id="contestsHeader">Контесты</div>
-  <div class="contest-list" id="contestList"></div>
+  <div class="contest-list" id="contestList">
+    <div class="empty-prompt">Введите фамилию или имя в поиске выше, чтобы увидеть статистику и рекомендации.</div>
+  </div>
 
   <div class="debug-box" id="debugBox"></div>
 
   <script>
-    const DEFAULT_TARGET_NAME = "Конников Вячеслав";
     const STANDINGS_JSON_URL = "https://algocode.ru/standings_data/b_fall_2026";
     const BASE_CONTEST_ID = 83001;
     const STORAGE_KEY_DATA = "algocode_b_fall_2026_raw_v2";
@@ -433,8 +445,7 @@
     const APPS_SCRIPT_URL =
       "https://script.google.com/macros/s/AKfycbzCirmTGsQQBQXv69gzcHG9nfoubVgkgnpPCzAYIWGJi84IlYO77Sih-9GntgsgbtcU/exec";
 
-    let selectedTargetName =
-      localStorage.getItem(STORAGE_KEY_USER) || DEFAULT_TARGET_NAME;
+    let selectedTargetName = localStorage.getItem(STORAGE_KEY_USER) || "";
     let parsedStandingsState = null;
 
     const statusEl = document.getElementById("statusText");
@@ -443,8 +454,6 @@
     const searchClear = document.getElementById("searchClear");
     const searchDropdown = document.getElementById("searchDropdown");
     const userTitleEl = document.getElementById("userTitle");
-
-    userTitleEl.textContent = selectedTargetName;
 
     function setStatus(text) {
       statusEl.textContent = text;
@@ -496,7 +505,6 @@
       }
     }
 
-    // Парсим общую таблицу и статистику всех участников один раз
     function processAllStandings(data) {
       if (!data || !Array.isArray(data.users) || !Array.isArray(data.contests)) {
         throw new Error("В JSON нет массивов users или contests");
@@ -580,9 +588,16 @@
       };
     }
 
-    // Собираем данные для конкретного выбранного участника
     function buildUserView(state, targetName) {
       const { sortedUsers, contests, problemStats } = state;
+
+      if (!targetName) {
+        return {
+          myStats: null,
+          totalParticipants: sortedUsers.length,
+          contests: []
+        };
+      }
 
       let me = sortedUsers.find(
         (user) =>
@@ -599,7 +614,11 @@
       }
 
       if (!me) {
-        me = sortedUsers[0];
+        return {
+          myStats: null,
+          totalParticipants: sortedUsers.length,
+          contests: []
+        };
       }
 
       const parsedContests = contests.map((contest, contestIndex) => {
@@ -655,33 +674,52 @@
     }
 
     function renderDashboard(viewData) {
-      if (viewData.myStats) {
-        userTitleEl.textContent = viewData.myStats.name;
-        document.getElementById("rankVal").textContent = viewData.myStats.rank;
+      const container = document.getElementById("contestList");
+
+      if (!viewData.myStats) {
+        userTitleEl.textContent = "Участник не выбран";
+        document.getElementById("rankVal").textContent = "—";
         document.getElementById("totalUsersMeta").textContent =
-          `Из ${viewData.totalParticipants} чел.`;
+          viewData.totalParticipants ? `Из ${viewData.totalParticipants} чел.` : "Из — чел.";
 
-        document.getElementById("groupRankVal").textContent =
-          viewData.myStats.groupRank || "—";
+        document.getElementById("groupRankVal").textContent = "—";
+        document.getElementById("groupLabel").textContent = "Место в группе";
+        document.getElementById("groupUsersMeta").textContent = "Из — чел.";
 
-        document.getElementById("groupLabel").textContent =
-          `Место в гр. ${viewData.myStats.group}`;
+        document.getElementById("solvedVal").textContent = "—";
+        document.getElementById("penaltyMeta").textContent = "Штраф: —";
 
-        document.getElementById("groupUsersMeta").textContent =
-          viewData.myStats.groupTotal
-            ? `Из ${viewData.myStats.groupTotal} чел.`
-            : "Из — чел.";
-
-        document.getElementById("solvedVal").textContent = viewData.myStats.solved;
-        document.getElementById("penaltyMeta").textContent =
-          `Штраф: ${viewData.myStats.penalty}`;
+        document.getElementById("contestsHeader").textContent = "Контесты";
+        container.innerHTML = `
+          <div class="empty-prompt">Введите фамилию или имя в поиске выше, чтобы увидеть статистику и рекомендации.</div>
+        `;
+        return;
       }
+
+      userTitleEl.textContent = viewData.myStats.name;
+      document.getElementById("rankVal").textContent = viewData.myStats.rank;
+      document.getElementById("totalUsersMeta").textContent =
+        `Из ${viewData.totalParticipants} чел.`;
+
+      document.getElementById("groupRankVal").textContent =
+        viewData.myStats.groupRank || "—";
+
+      document.getElementById("groupLabel").textContent =
+        `Место в гр. ${viewData.myStats.group}`;
+
+      document.getElementById("groupUsersMeta").textContent =
+        viewData.myStats.groupTotal
+          ? `Из ${viewData.myStats.groupTotal} чел.`
+          : "Из — чел.";
+
+      document.getElementById("solvedVal").textContent = viewData.myStats.solved;
+      document.getElementById("penaltyMeta").textContent =
+        `Штраф: ${viewData.myStats.penalty}`;
 
       const contests = viewData.contests || [];
       document.getElementById("contestsHeader").textContent =
         `Контесты (${contests.length})`;
 
-      const container = document.getElementById("contestList");
       container.innerHTML = "";
 
       contests.forEach((contest) => {
