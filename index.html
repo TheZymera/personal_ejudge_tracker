@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="ru" data-theme="dark">
+<head>
+  <!-- Google Web Analytics -->
+  <script async src="https://www.googletagmanager.com/gtm.js?id=GTM-PGCM3SNS"></script>
+  <script>
+    window.dataLayer = window.dataLayer || [];
+    function gtag(){dataLayer.push(arguments);}
+    gtag('js', new Date());
+  </script>
+  <!-- The end of the Google Web Analytics -->
+  <script src="js/theme-init.js"></script>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="theme-color" id="metaThemeColor" content="#0e0e12" />
+  <title>ejudge_tracker — Статистика Algocode</title>
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+
+  <!-- ВЕРХНЯЯ ПАНЕЛЬ: GITHUB + КОНТАКТ -->
+  <div class="top-meta-bar">
+    <a
+      class="github-link"
+      href="https://github.com/TheZymera/personal_ejudge_tracker/"
+      target="_blank"
+      rel="noopener"
+      title="Репозиторий на GitHub"
+    >
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+        <path fill-rule="evenodd" clip-rule="evenodd" d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0112 6.844c.85.004 1.705.115 2.504.337 1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.019 10.019 0 0022 12.017C22 6.484 17.522 2 12 2z"/>
+      </svg>
+      <span>GitHub</span>
+    </a>
+
+    <span class="feedback-note">
+      Советы/вопросы: <a href="https://t.me/maybe_less" target="_blank" rel="noopener">@maybe_less</a>
+    </span>
+  </div>
+
+  <!-- ВЕРХНИЙ BENTO-БЛОК: ПАРАЛЛЕЛЬ + ПОИСК -->
+  <div class="control-bento">
+    <div class="top-bar">
+      <div>
+        <div class="brand-title">ejudge_tracker</div>
+        <div class="sub-status" id="statusText">Загрузка таблицы...</div>
+      </div>
+
+      <div class="top-actions">
+        <!-- АНИМИРОВАННЫЙ СЛАЙДЕР СВЕТЛОЙ / ТЁМНОЙ ТЕМЫ -->
+        <button
+          class="theme-switch"
+          id="themeSwitch"
+          type="button"
+          aria-label="Переключить тему"
+          title="Переключить светлую / тёмную тему"
+        >
+          <span class="theme-track-icons">
+            <!-- Луна слева -->
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"></path>
+            </svg>
+            <!-- Солнце справа -->
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="4"></circle>
+              <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path>
+            </svg>
+          </span>
+          <span class="theme-switch-thumb">
+            <svg class="icon-sun" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="4"></circle>
+              <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path>
+            </svg>
+            <svg class="icon-moon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"></path>
+            </svg>
+          </span>
+        </button>
+
+        <button class="refresh-btn" onclick="loadStandings()">↻ Обновить</button>
+      </div>
+    </div>
+
+    <!-- 1. ПОЛЗУНОК ВЫБОРА ПАРАЛЛЕЛИ -->
+    <div class="step-label">1. Параллель</div>
+    <div class="slider-track" id="parallelSlider">
+      <div class="slider-thumb" id="sliderThumb"></div>
+    </div>
+
+    <!-- 2. ПОИСК УЧАСТНИКА -->
+    <div class="step-label">2. Участник</div>
+    <div class="search-wrapper" id="searchWrapper">
+      <div class="search-input-box">
+        <span class="search-icon">🔍</span>
+        <input
+          type="text"
+          id="searchInput"
+          class="search-input"
+          placeholder="Введите фамилию или имя..."
+          autocomplete="off"
+        />
+        <button class="search-clear" id="searchClear" title="Очистить">✕</button>
+      </div>
+      <div class="search-dropdown" id="searchDropdown"></div>
+    </div>
+  </div>
+
+  <!-- BENTO GRID С 3 БОЛЬШИМИ ПОКАЗАТЕЛЯМИ -->
+  <div class="bento-hero">
+    <div class="bento-tile tile-lavender">
+      <div class="user-chip" id="userTitle">Участник не выбран</div>
+      <div>
+        <div class="hero-value" id="rankVal">—</div>
+        <div class="hero-label">Общее место</div>
+        <div class="hero-meta" id="totalUsersMeta">Из — чел.</div>
+      </div>
+    </div>
+
+    <div class="bento-right-stack">
+      <div class="bento-tile tile-blue">
+        <div class="hero-value" id="groupRankVal">—</div>
+        <div>
+          <div class="hero-label" id="groupLabel">Место в группе</div>
+          <div class="hero-meta" id="groupUsersMeta">Из — чел.</div>
+        </div>
+      </div>
+
+      <div class="bento-tile tile-green">
+        <div class="hero-value" id="solvedVal">—</div>
+        <div>
+          <div class="hero-label">Решено</div>
+          <div class="hero-meta" id="penaltyMeta">Штраф: —</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="section-header">
+    <div class="section-title" id="contestsHeader">Контесты</div>
+    <div class="parallel-pill-tag" id="activeParallelTag">Параллель B</div>
+  </div>
+
+  <div class="contest-list" id="contestList">
+    <div class="empty-prompt">Выберите параллель и введите фамилию или имя в поиске выше, чтобы увидеть статистику.</div>
+  </div>
+
+  <div class="debug-box" id="debugBox"></div>
+
+  <script src="js/theme.js"></script>
+  <script src="js/config.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
